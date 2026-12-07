@@ -50,7 +50,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;mar
 .pair .num{font-family:var(--fd);font-weight:700;font-size:clamp(28px,9vw,38px);margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .pair .out .num{color:var(--out)}
 h2{font-family:var(--fd);font-size:18px;font-weight:700;margin:0 2px 10px}
-.quick{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:24px}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px}
 .quick button{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);min-height:96px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:16px;transition:transform .1s}
 .quick button:active{transform:scale(.96)}
 .quick .sym{font-family:var(--fd);font-size:30px;line-height:1;color:var(--accent)}
@@ -115,6 +115,14 @@ header .brand{flex:1;text-align:center;font-size:28px;padding:0}
 .rvrow input{min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 12px;height:46px;font:500 15px var(--fb)}
 .rvrow button{height:40px;color:var(--mute);font-size:20px}
 .cp{color:var(--mute);font-size:14px;text-align:right}
+/* goal, backup */
+.goal{margin-top:16px}
+.gbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.gbar span{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .4s}
+.gtxt{margin-top:8px;font-size:14px;color:var(--mute)}
+.setin{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:13px 14px;font:500 15px var(--fb);margin-bottom:16px}
+.bk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 4px}
 /* nav */
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,var(--bg) 70%,transparent)}
 nav div{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;box-shadow:var(--shadow);width:100%;max-width:320px}
@@ -191,7 +199,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 
   <section class="view on" id="v-today">
     <p class="date" id="date"></p>
-    <div class="card left"><div class="lbl">Left in your pocket</div><div class="num" id="left">0</div></div>
+    <div class="card left"><div class="lbl">Left in your pocket</div><div class="num" id="left">0</div>
+      <div class="goal" id="goal-wrap" hidden><div class="gbar" role="progressbar" aria-label="Shift goal" aria-valuemin="0" aria-valuemax="100" id="gbar"><span id="gfill"></span></div><div class="gtxt" id="gtxt"></div></div></div>
     <div class="pair">
       <div class="card"><div class="lbl">Money in</div><div class="num" id="in">0</div></div>
       <div class="card out"><div class="lbl">Money out</div><div class="num" id="outv">0</div></div>
@@ -201,6 +210,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
     <div class="quick">
       <button data-k="tip"><span class="sym">+</span>Tips</button>
       <button class="spend" data-k="spend"><span class="sym">−</span>Spending</button>
+      <button class="spend" data-k="tipout"><span class="sym">−</span>Tip out</button>
     </div>
 
     <h2>Tonight’s entries</h2>
@@ -256,7 +266,14 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
   <div class="themes" role="group" aria-label="Theme"><button id="t-dark" aria-pressed="true">Dark</button><button id="t-light" aria-pressed="false">Light</button></div>
   <label class="setlbl" for="cur">Currency: <b id="curcode"></b></label>
   <select id="cur"></select>
+  <label class="setlbl" for="goal">Shift goal: take-home per shift</label>
+  <input class="setin" id="goal" inputmode="decimal" placeholder="No goal set">
   <button class="ghost" id="open-cat">Item catalog</button>
+  <p class="setlbl" style="margin-top:16px">Backup</p>
+  <div class="bk"><button class="ghost" id="bk-save">Download backup</button><button class="ghost" id="bk-load">Restore backup</button></div>
+  <p class="note">Restoring replaces the data on this device.</p>
+  <input type="file" id="bk-file" accept=".json,application/json" hidden>
+  <p class="scanmsg" id="bk-msg" role="status"></p>
   <button class="cancel" id="set-done">Done</button>
 </div></div>
 <div class="scrim" id="cat-scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cat-title">
@@ -281,8 +298,8 @@ let CUR='R',TIER='m';
 const CURS=[['ZAR','R','South African rand','m'],['USD','$','US dollar','s'],['EUR','€','Euro','s'],['GBP','£','British pound','s'],['AUD','A$','Australian dollar','s'],['CAD','CA$','Canadian dollar','s'],['NZD','NZ$','New Zealand dollar','s'],['CHF','CHF ','Swiss franc','s'],['SGD','S$','Singapore dollar','s'],['HKD','HK$','Hong Kong dollar','m'],['AED','AED ','UAE dirham','m'],['SAR','SAR ','Saudi riyal','m'],['CNY','CN¥','Chinese yuan','m'],['INR','₹','Indian rupee','l'],['JPY','¥','Japanese yen','l'],['KRW','₩','South Korean won','x'],['IDR','Rp ','Indonesian rupiah','x'],['VND','₫','Vietnamese dong','x'],['THB','฿','Thai baht','m'],['MYR','RM ','Malaysian ringgit','s'],['PHP','₱','Philippine peso','l'],['BRL','R$','Brazilian real','m'],['MXN','MX$','Mexican peso','m'],['ARS','AR$','Argentine peso','x'],['CLP','CL$','Chilean peso','x'],['COP','COL$','Colombian peso','x'],['TRY','₺','Turkish lira','l'],['RUB','₽','Russian ruble','l'],['PLN','zł ','Polish złoty','m'],['CZK','Kč ','Czech koruna','l'],['SEK','kr ','Swedish krona','m'],['NOK','kr ','Norwegian krone','m'],['DKK','kr ','Danish krone','m'],['ILS','₪','Israeli shekel','m'],['EGP','E£','Egyptian pound','l'],['NGN','₦','Nigerian naira','x'],['KES','KSh ','Kenyan shilling','l'],['GHS','GH₵','Ghanaian cedi','m'],['BWP','P','Botswana pula','m'],['NAD','N$','Namibian dollar','m'],['MUR','Rs ','Mauritian rupee','l']];
 const MULT={m:1,l:20,x:1000};
 const NAMES=['Shift Sheet','Tab Tally','Last Call'];
-const KINDS={tip:{label:'Tips',dir:1},sale:{label:'Cash sales',dir:1},spend:{label:'Spending',dir:-1}};
-const PRESETS={tip:[5,10,20,50,100,200],sale:[20,50,100,200,500,1000],spend:[5,10,20,50,100,200]};
+const KINDS={tip:{label:'Tips',dir:1},sale:{label:'Cash sales',dir:1},spend:{label:'Spending',dir:-1},tipout:{label:'Tip out',dir:-1}};
+const PRESETS={tip:[5,10,20,50,100,200],sale:[20,50,100,200,500,1000],spend:[5,10,20,50,100,200],tipout:[5,10,20,50,100,200]};
 const $=id=>document.getElementById(id);
 const fmt=n=>CUR+Math.abs(n).toLocaleString('en',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const clock=()=>new Date().toLocaleTimeString('en',{hour:'numeric',minute:'2-digit'});
@@ -292,6 +309,7 @@ const dkey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2
 try{const s=JSON.parse(localStorage.getItem('shiftsheet')||'null');if(s){entries=(s.entries||[]).filter(e=>e&&KINDS[e.k]&&e.a>0);nights=(s.nights||[]).filter(n=>n&&n.d);shiftDate=s.shiftDate||null}}catch(e){}
 function save(){try{localStorage.setItem('shiftsheet',JSON.stringify({entries,nights,shiftDate}))}catch(e){}}
 let last=null,cur=null,ni=0,tt;
+let goal=0;try{goal=parseFloat(localStorage.getItem('shiftgoal'))||0}catch(e){}
 
 function totals(){
   let i=0,o=0;entries.forEach(e=>{KINDS[e.k].dir>0?i+=e.a:o+=e.a});return{i,o,l:i-o};
@@ -299,10 +317,10 @@ function totals(){
 function render(){
   const t=totals();
   $('in').textContent=fmt(t.i);$('outv').textContent=fmt(t.o);
-  $('left').textContent=(t.l<0?'−':'')+fmt(t.l);$('left').classList.toggle('neg',t.l<0);
+  $('left').textContent=(t.l<0?'−':'')+fmt(t.l);$('left').classList.toggle('neg',t.l<0);updateGoal(t.l);
   $('list').innerHTML=entries.length?entries.slice().reverse().map(e=>{
     const idx=entries.indexOf(e),out=KINDS[e.k].dir<0;
-    return `<div class="row"><div class="n"><b>${KINDS[e.k].label}</b><span>${e.t}</span></div><div class="amt ${out?'out':''}">${out?'−':'+'}${fmt(e.a)}</div><button class="x" data-i="${idx}" aria-label="Remove entry">×</button></div>`}).join(''):'<div class="empty">Nothing yet. Tap Tips, Cash sales or Spending above.</div>';
+    return `<div class="row"><div class="n"><b>${KINDS[e.k].label}</b><span>${e.t}</span></div><div class="amt ${out?'out':''}">${out?'−':'+'}${fmt(e.a)}</div><button class="x" data-i="${idx}" aria-label="Remove entry">×</button></div>`}).join(''):'<div class="empty">Nothing yet. Tap Tips, Spending or Tip out above.</div>';
   renderWeek(t);save();
 }
 function renderWeek(t){
@@ -317,6 +335,12 @@ function renderWeek(t){
   $('w-in').textContent=fmt(I);$('w-out').textContent=fmt(O);$('w-kept').textContent=(I-O<0?'−':'')+fmt(I-O);
   let b=0;days.forEach((v,i)=>{if(v[0]-v[1]>days[b][0]-days[b][1])b=i});
   $('w-best').textContent=(days[b][0]||days[b][1])?names[b]+' · '+fmt(days[b][0]-days[b][1]):'–';
+}
+function updateGoal(l){
+  const w=$('goal-wrap');if(!(goal>0)){w.hidden=true;return}
+  w.hidden=false;const p=Math.max(0,Math.min(1,l/goal));
+  $('gfill').style.width=(p*100)+'%';$('gbar').setAttribute('aria-valuenow',Math.round(p*100));
+  $('gtxt').textContent=l>=goal?'Goal reached! '+fmt(l)+' of '+fmt(goal):fmt(Math.max(l,0))+' of '+fmt(goal)+' goal';
 }
 function presetsFor(k){
   if(TIER=='s')return k=='sale'?[10,20,50,100,200,500]:[2,5,10,20,50,100];
@@ -459,6 +483,37 @@ $('rcpt').onchange=async e=>{
     else msg.textContent='Couldn’t find a total on that photo. Try a flatter, brighter picture, or type the amount.';
   }catch(err){msg.textContent='Scanning isn’t available right now. Type the amount instead.'}
   btn.disabled=false;
+};
+
+// Shift goal
+$('goal').value=goal>0?String(goal):'';
+$('goal').oninput=e=>{const v=parseFloat(String(e.target.value).replace(',','.'));goal=v>0?v:0;try{localStorage.setItem('shiftgoal',String(goal))}catch(x){}render()};
+render();
+
+// Backup and restore
+$('bk-save').onclick=()=>{
+  const d={app:'shift-sheet',v:1,entries,nights,shiftDate,catalog,goal,currency:$('cur').value,theme:document.documentElement.dataset.theme};
+  const b=new Blob([JSON.stringify(d,null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='shift-sheet-backup-'+dkey()+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  $('bk-msg').textContent='Backup downloaded. Keep the file somewhere safe.';
+};
+$('bk-load').onclick=()=>$('bk-file').click();
+$('bk-file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('bk-msg');
+  try{
+    const d=JSON.parse(await f.text());
+    if(!d||d.app!=='shift-sheet')throw 0;
+    entries=(d.entries||[]).filter(x=>x&&KINDS[x.k]&&x.a>0).map(x=>({k:x.k,a:+x.a,t:String(x.t||'')}));
+    nights=(d.nights||[]).filter(n=>n&&typeof n.d=='string').map(n=>({d:n.d,i:+n.i||0,o:+n.o||0}));
+    shiftDate=typeof d.shiftDate=='string'?d.shiftDate:null;
+    catalog=(d.catalog||[]).filter(c=>c&&c.n).map(c=>({n:String(c.n),p:+c.p||0}));
+    saveCat();goal=+d.goal>0?+d.goal:0;$('goal').value=goal>0?String(goal):'';
+    try{localStorage.setItem('shiftgoal',String(goal))}catch(x){}
+    if(d.theme=='dark'||d.theme=='light')setTheme(d.theme);
+    setCur(d.currency||'ZAR');
+    m.textContent='Backup restored.';
+  }catch(err){m.textContent='That file isn’t a Shift Sheet backup, so nothing was changed.'}
 };
 
 // Home-screen install: icon (glass + coin), name and theme colour
