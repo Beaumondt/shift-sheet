@@ -123,6 +123,9 @@ header .brand{flex:1;text-align:center;font-size:28px;padding:0}
 .setin{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:13px 14px;font:500 15px var(--fb);margin-bottom:16px}
 .bk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
 .note{font-size:13px;color:var(--mute);margin:6px 0 4px}
+.bars.m12{grid-template-columns:repeat(12,1fr);gap:4px}
+.m12 .pillbars span{max-width:7px}
+.tot .num.sm{font-size:19px;line-height:1.25}
 /* nav */
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,var(--bg) 70%,transparent)}
 nav div{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;box-shadow:var(--shadow);width:100%;max-width:320px}
@@ -226,6 +229,19 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
     </div>
   </section>
 
+  <section class="view" id="v-month">
+    <h2>Last 12 months</h2>
+    <div class="card wk"><div class="bars m12" id="mbars"></div><div class="key"><span><b></b>In</span><span><b class="o"></b>Out</span></div></div>
+    <div class="card empty" id="m-empty" hidden></div>
+    <div class="tot" id="m-stats">
+      <div class="card wide"><div class="lbl">Average kept per shift</div><div class="num" id="m-avg">–</div></div>
+      <div class="card"><div class="lbl">Best night</div><div class="num sm" id="m-best">–</div></div>
+      <div class="card"><div class="lbl">Quietest day</div><div class="num sm" id="m-quiet">–</div></div>
+    </div>
+    <h2>By month</h2>
+    <div class="card list" id="m-list"></div>
+  </section>
+
   <section class="view" id="v-week">
     <h2>This week</h2>
     <div class="card wk">
@@ -244,6 +260,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <nav><div>
   <button id="n-today" aria-current="page">Today</button>
   <button id="n-week">Week</button>
+  <button id="n-month">Months</button>
 </div></nav>
 
 <div class="scrim" id="scrim">
@@ -274,6 +291,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
   <p class="note">Restoring replaces the data on this device.</p>
   <input type="file" id="bk-file" accept=".json,application/json" hidden>
   <p class="scanmsg" id="bk-msg" role="status"></p>
+  <p class="setlbl" style="margin-top:12px">Export</p>
+  <div class="bk"><button class="ghost" id="ex-all">Shifts &amp; entries</button><button class="ghost" id="ex-tax">Tax summary</button></div>
+  <p class="note">Downloads a spreadsheet file (CSV) that opens in Excel or Google Sheets.</p>
+  <p class="scanmsg" id="ex-msg" role="status"></p>
   <button class="cancel" id="set-done">Done</button>
 </div></div>
 <div class="scrim" id="cat-scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cat-title">
@@ -369,8 +390,8 @@ function setTheme(t){
   try{localStorage.setItem('theme',t)}catch(e){}
 }
 function show(v){
-  ['today','week'].forEach(n=>{$('v-'+n).classList.toggle('on',n==v);const b=$('n-'+n);v==n?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
-  window.scrollTo(0,0);
+  ['today','week','month'].forEach(n=>{$('v-'+n).classList.toggle('on',n==v);const b=$('n-'+n);v==n?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+  if(v=='month')renderMonths();window.scrollTo(0,0);
 }
 document.querySelector('.quick').onclick=e=>{const b=e.target.closest('button');if(b)openSheet(b.dataset.k)};
 $('presets').onclick=e=>{const b=e.target.closest('button');if(b)addEntry(b.dataset.p)};
@@ -381,7 +402,7 @@ $('scrim').onclick=e=>{if(e.target==$('scrim'))closeSheet()};
 $('list').onclick=e=>{const b=e.target.closest('.x');if(b){entries.splice(+b.dataset.i,1);render()}};
 $('undo').onclick=()=>{const i=entries.indexOf(last);if(i>-1)entries.splice(i,1);last=null;$('toast').classList.remove('show');render()};
 $('t-dark').onclick=()=>setTheme('dark');$('t-light').onclick=()=>setTheme('light');
-$('n-today').onclick=()=>show('today');$('n-week').onclick=()=>show('week');
+$('n-today').onclick=()=>show('today');$('n-week').onclick=()=>show('week');$('n-month').onclick=()=>show('month');
 
 document.addEventListener('keydown',e=>{if(e.key=='Escape')closeAll()});
 
@@ -395,7 +416,7 @@ setCur(sc||'ZAR');
 if(!sc)setTimeout(openSet,0);
 $('newshift').onclick=()=>{if(!entries.length){toast('Nothing to save yet',1);return}$('confirm').hidden=false;$('newshift').hidden=true};
 $('no').onclick=()=>{$('confirm').hidden=true;$('newshift').hidden=false};
-$('yes').onclick=()=>{const t=totals();nights.push({d:shiftDate||dkey(),i:t.i,o:t.o});nights=nights.slice(-60);entries=[];shiftDate=null;last=null;$('no').onclick();render();toast('Shift saved to your week',1)};
+$('yes').onclick=()=>{const t=totals();nights.push({d:shiftDate||dkey(),i:t.i,o:t.o,e:entries.slice()});nights=nights.slice(-400);entries=[];shiftDate=null;last=null;$('no').onclick();render();toast('Shift saved to your week',1)};
 
 // Item catalog, saved on the device
 let catalog=[];try{const c=JSON.parse(localStorage.getItem('shiftsheet_cat')||'[]');if(Array.isArray(c))catalog=c.filter(x=>x&&x.n)}catch(e){}
@@ -505,7 +526,7 @@ $('bk-file').onchange=async e=>{
     const d=JSON.parse(await f.text());
     if(!d||d.app!=='shift-sheet')throw 0;
     entries=(d.entries||[]).filter(x=>x&&KINDS[x.k]&&x.a>0).map(x=>({k:x.k,a:+x.a,t:String(x.t||'')}));
-    nights=(d.nights||[]).filter(n=>n&&typeof n.d=='string').map(n=>({d:n.d,i:+n.i||0,o:+n.o||0}));
+    nights=(d.nights||[]).filter(n=>n&&typeof n.d=='string').map(n=>{const r={d:n.d,i:+n.i||0,o:+n.o||0};if(Array.isArray(n.e))r.e=n.e.filter(x=>x&&KINDS[x.k]&&x.a>0).map(x=>({k:x.k,a:+x.a,t:String(x.t||'')}));return r});
     shiftDate=typeof d.shiftDate=='string'?d.shiftDate:null;
     catalog=(d.catalog||[]).filter(c=>c&&c.n).map(c=>({n:String(c.n),p:+c.p||0}));
     saveCat();goal=+d.goal>0?+d.goal:0;$('goal').value=goal>0?String(goal):'';
@@ -514,6 +535,65 @@ $('bk-file').onchange=async e=>{
     setCur(d.currency||'ZAR');
     m.textContent='Backup restored.';
   }catch(err){m.textContent='That file isn’t a Shift Sheet backup, so nothing was changed.'}
+};
+
+// Months view and spreadsheet export
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const sf=n=>(n<0?'−':'')+fmt(n);
+function allShifts(){
+  const out=nights.map(n=>({d:n.d,i:n.i,o:n.o,e:Array.isArray(n.e)?n.e:null,live:false}));
+  if(entries.length){const t=totals();out.push({d:shiftDate||dkey(),i:t.i,o:t.o,e:entries.slice(),live:true})}
+  return out;
+}
+function renderMonths(){
+  const now=new Date(),keys=[];
+  for(let k=11;k>=0;k--){const x=new Date(now.getFullYear(),now.getMonth()-k,1);keys.push({k:x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'),n:MN[x.getMonth()],y:x.getFullYear()})}
+  const m={};keys.forEach(x=>m[x.k]={i:0,o:0,c:0});
+  const shifts=allShifts().filter(s=>m[String(s.d).slice(0,7)]);
+  shifts.forEach(s=>{const b=m[String(s.d).slice(0,7)];b.i+=s.i;b.o+=s.o;b.c++});
+  const max=Math.max(1,...keys.flatMap(x=>[m[x.k].i,m[x.k].o]));
+  $('mbars').innerHTML=keys.map(x=>`<div class="day"><div class="pillbars"><span style="height:${m[x.k].i/max*100}%"></span><span class="o" style="height:${m[x.k].o/max*100}%"></span></div><small title="${x.n} ${x.y}">${x.n[0]}</small></div>`).join('');
+  const done=shifts.filter(s=>!s.live),n=done.length,kept=s=>s.i-s.o;
+  $('m-empty').hidden=n>=3;$('m-stats').hidden=n<3;
+  $('m-empty').textContent=n?'Only '+n+' saved shift'+(n==1?'':'s')+' so far. Keep logging, and your best night, quietest day and averages show up after three.':'Nothing saved yet. Finish a shift with Start new shift on the Today tab, and your months fill in here.';
+  if(n>=3){
+    $('m-avg').textContent=sf(Math.round(done.reduce((a,s)=>a+kept(s),0)/n*100)/100);
+    const best=done.reduce((a,s)=>kept(s)>kept(a)?s:a);
+    $('m-best').textContent=pd(best.d).toLocaleDateString('en',{weekday:'short',day:'numeric',month:'short'})+' · '+sf(kept(best));
+    const wd={};done.forEach(s=>{const w=pd(s.d).getDay();(wd[w]||(wd[w]={t:0,c:0})).t+=kept(s);wd[w].c++});
+    const ks=Object.keys(wd),q=ks.reduce((a,k)=>wd[k].t/wd[k].c<wd[a].t/wd[a].c?k:a,ks[0]);
+    $('m-quiet').textContent=ks.length>1?new Date(2024,0,7+ +q).toLocaleDateString('en',{weekday:'long'})+' · avg '+sf(Math.round(wd[q].t/wd[q].c)):'–';
+  }
+  const rows=keys.filter(x=>m[x.k].c).reverse().map(x=>{const b=m[x.k],k=b.i-b.o;return `<div class="row"><div class="n"><b>${x.n} ${x.y}</b><span>In ${fmt(b.i)} · Out ${fmt(b.o)} · ${b.c} shift${b.c==1?'':'s'}</span></div><div class="amt ${k<0?'out':''}">${sf(k)}</div></div>`}).join('');
+  $('m-list').innerHTML=rows||'<div class="empty">No months to show yet.</div>';
+}
+const csv=rows=>'\ufeff'+rows.map(r=>r.map(c=>{c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n');
+function dl(name,text){const b=new Blob([text],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('ex-all').onclick=()=>{
+  const rows=[['Date','Type','Amount ('+$('cur').value+')','Note']];
+  allShifts().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0).forEach(s=>{
+    if(s.e&&s.e.length)s.e.forEach(x=>{const k=KINDS[x.k];rows.push([s.d,k?k.label:x.k,(k&&k.dir<0?'-':'')+x.a,(s.live?'Current shift. ':'')+'Logged '+(x.t||'')])});
+    else{if(s.i)rows.push([s.d,'Money in (shift total)',s.i,'Saved before entries were itemised']);if(s.o)rows.push([s.d,'Money out (shift total)','-'+s.o,'Saved before entries were itemised'])}
+  });
+  if(rows.length==1){$('ex-msg').textContent='Nothing to export yet. Log a shift first.';return}
+  dl('shift-sheet-shifts-'+dkey()+'.csv',csv(rows));$('ex-msg').textContent='Spreadsheet downloaded. Money out shows as negative amounts.';
+};
+$('ex-tax').onclick=()=>{
+  const m={},blank=()=>({tip:0,spend:0,tipout:0,oi:0,oo:0});
+  allShifts().forEach(s=>{const k=String(s.d).slice(0,7),b=m[k]||(m[k]=blank());
+    if(s.e&&s.e.length)s.e.forEach(x=>{const a=+x.a||0;if(x.k=='tip')b.tip+=a;else if(x.k=='spend')b.spend+=a;else if(x.k=='tipout')b.tipout+=a;else if(KINDS[x.k]&&KINDS[x.k].dir>0)b.oi+=a});
+    else{b.oi+=s.i;b.oo+=s.o}});
+  const keys=Object.keys(m).sort();
+  if(!keys.length){$('ex-msg').textContent='Nothing to summarise yet. Log a shift first.';return}
+  const r2=n=>Math.round(n*100)/100;
+  const row=(l,b)=>[l,r2(b.tip),r2(b.spend),r2(b.tipout),r2(b.oi),r2(b.oo),r2(b.tip+b.oi-b.spend-b.tipout-b.oo)];
+  const rows=[['Month','Tips','Spending','Tip outs','Other money in','Other money out','Kept ('+$('cur').value+')']];
+  let yr=null,yt=null;
+  keys.forEach(k=>{const y=k.slice(0,4);if(y!==yr){if(yr)rows.push(row('Total '+yr,yt));yr=y;yt=blank()}const b=m[k];for(const f in yt)yt[f]+=b[f];rows.push(row(k,b))});
+  rows.push(row('Total '+yr,yt));
+  rows.push(['Other money in/out covers cash sales and shifts saved before entries were itemised.']);
+  dl('shift-sheet-tax-summary-'+dkey()+'.csv',csv(rows));$('ex-msg').textContent='Tax summary downloaded.';
 };
 
 // Home-screen install: icon (glass + coin), name and theme colour
